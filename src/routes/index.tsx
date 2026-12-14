@@ -6,22 +6,17 @@ import { listarIgrejas } from "@/lib/orders.functions";
 import { AppHeader } from "@/components/AppHeader";
 import { useIgrejaSelecionada } from "@/lib/cart-store";
 import { ChevronRight, MapPin } from "lucide-react";
+import { formatSettore, isSettore } from "@/lib/settori";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Fondo Biblico - CCI" },
-      { name: "description", content: "Seleziona la località e la chiesa per avviare un ordine sul Fondo Biblico - CCI." },
+      { name: "description", content: "Seleziona il settore e la chiesa per avviare un ordine sul Fondo Biblico - CCI." },
     ],
   }),
   component: IndexPage,
 });
-
-function formatLocalidade(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/(^|\s|')\p{L}/gu, (m) => m.toUpperCase());
-}
 
 function IndexPage() {
   const fetcher = useServerFn(listarIgrejas);
@@ -33,7 +28,7 @@ function IndexPage() {
   const localidades = useMemo(() => {
     const set = new Set<string>();
     for (const ig of igrejas ?? []) {
-      if (ig.regiao) set.add(ig.regiao);
+      if (isSettore(ig.regiao)) set.add(ig.regiao);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [igrejas]);
@@ -43,7 +38,7 @@ function IndexPage() {
     [igrejas, localidade],
   );
 
-  const semLocalidade = useMemo(() => (igrejas ?? []).filter((ig) => !ig.regiao), [igrejas]);
+  const semLocalidade = useMemo(() => (igrejas ?? []).filter((ig) => !isSettore(ig.regiao)), [igrejas]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -52,12 +47,12 @@ function IndexPage() {
         <div className="mb-8 text-center">
           <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Benvenuto/a</p>
           <h1 className="mt-2 font-display text-4xl text-foreground sm:text-5xl">
-            {localidade ? "Seleziona la tua chiesa" : "Seleziona la località"}
+            {localidade ? "Seleziona la tua chiesa" : "Seleziona il settore"}
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
             {localidade
               ? "Scegli la chiesa per cui farai l'ordine."
-              : "Prima scegli la località della chiesa."}
+              : "Prima scegli il settore della chiesa."}
           </p>
         </div>
 
@@ -85,18 +80,18 @@ function IndexPage() {
                       : "border-border bg-card text-muted-foreground hover:border-foreground hover:text-foreground"
                   }`}
                 >
-                  {formatLocalidade(loc)}
+                  {formatSettore(loc)}
                 </button>
               ))}
             </div>
 
             {!localidade ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                Tocca una località sopra per vedere le chiese.
+                Tocca un settore sopra per vedere le chiese.
               </p>
             ) : filtradas.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
-                Nessuna chiesa registrata in questa località.
+                Nessuna chiesa registrata in questo settore.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -129,7 +124,7 @@ function IndexPage() {
 
         {semLocalidade.length > 0 && (
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Ci sono {semLocalidade.length} chiesa/e senza località. Imposta la località nel pannello admin.
+            Ci sono {semLocalidade.length} chiesa/e senza settore. Imposta il settore nel pannello admin.
           </p>
         )}
 

@@ -722,7 +722,7 @@ export const adminSalvarIgreja = createServerFn({ method: "POST" })
     id: d.id || null,
     nome: z.string().min(1).max(200).parse(d.nome),
     cidade: d.cidade || null,
-    regiao: d.regiao ? z.string().min(1).max(100).parse(d.regiao) : null,
+    regiao: d.regiao ? z.enum(["01", "02", "03", "04"]).parse(d.regiao) : null,
     responsavel: d.responsavel || null,
     telefone: d.telefone || null,
     ativo: d.ativo ?? true,
