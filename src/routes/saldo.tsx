@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DataInputIt } from "@/components/DataInputIt";
 import { useIgrejaSelecionada } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { Wallet } from "lucide-react";
@@ -24,7 +25,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-/** Oggi in Italia, AAAA-MM-GG (valore per <input type="date">). */
+/** Oggi in Italia, AAAA-MM-GG. */
 function oggiYmd(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 }
@@ -76,6 +77,9 @@ function SaldoPage() {
       if (!file) throw new Error("Allega l'immagine del bonifico");
       const v = Number(valor.replace(",", "."));
       if (!Number.isFinite(v) || v <= 0) throw new Error("Importo non valido");
+      if (!dataDeposito) throw new Error("Data del bonifico non valida (gg/mm/aaaa)");
+      if (dataDeposito > oggiYmd())
+        throw new Error("La data del bonifico non può essere nel futuro");
       const base64 = await fileToBase64(file);
       return criar({
         data: {
@@ -155,14 +159,7 @@ function SaldoPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="data">Data del bonifico</Label>
-            <Input
-              id="data"
-              type="date"
-              required
-              max={oggiYmd()}
-              value={dataDeposito}
-              onChange={(e) => setDataDeposito(e.target.value)}
-            />
+            <DataInputIt id="data" required value={dataDeposito} onChange={setDataDeposito} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="img">Immagine del bonifico</Label>

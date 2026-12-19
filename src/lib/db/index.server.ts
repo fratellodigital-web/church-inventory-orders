@@ -26,13 +26,15 @@ export function createBackendFromEnv(env: NodeJS.ProcessEnv = process.env): Stor
   throw new Error(`DATA_BACKEND non valido: "${kind}" (usa "drive" o "local").`);
 }
 
-// Singleton per processo. Con HMR in sviluppo lo teniamo su globalThis per non perdere la coda.
+// Singleton per processo, su globalThis. In sviluppo, se il codice del db viene ricaricato (HMR),
+// la classe DataStore cambia: allora si ricrea il singleton, altrimenti resterebbe in memoria
+// il vecchio schema, che scarta in silenzio i campi nuovi (es. data_deposito) quando salva.
 const KEY = Symbol.for("fondo-biblico.data-store");
 type GlobalWithStore = typeof globalThis & { [KEY]?: DataStore };
 
 export function getStore(): DataStore {
   const g = globalThis as GlobalWithStore;
-  if (!g[KEY]) {
+  if (!(g[KEY] instanceof DataStore)) {
     const local = (process.env.DATA_BACKEND ?? "drive").trim().toLowerCase() === "local";
     g[KEY] = new DataStore(createBackendFromEnv(), {
       // In locale, al primo avvio, un file vuoto con password admin "admin" (come il vecchio seed.sql).

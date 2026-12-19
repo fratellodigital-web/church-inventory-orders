@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DataInputIt } from "@/components/DataInputIt";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/depositos")({
@@ -31,11 +32,6 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-
-/** Oggi in Italia, AAAA-MM-GG (valore per <input type="date">). */
-function oggiYmd(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
-}
 
 /** Giorno del bonifico da mostrare: data_deposito, o created_at per i depositi vecchi. */
 function dataBonifico(d: { data_deposito?: string | null; created_at: string }): string {
@@ -153,13 +149,11 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
           </div>
           {editData ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
+              <DataInputIt
                 aria-label="Data del bonifico"
-                className="h-8 w-auto"
-                max={oggiYmd()}
+                className="h-8 w-32"
                 value={novaData}
-                onChange={(e) => setNovaData(e.target.value)}
+                onChange={setNovaData}
               />
               <Button
                 size="sm"
