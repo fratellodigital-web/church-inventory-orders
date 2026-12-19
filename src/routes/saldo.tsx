@@ -55,7 +55,6 @@ function SaldoPage() {
   const criar = useServerFn(criarDeposito);
 
   const [valor, setValor] = useState("");
-  const [numero, setNumero] = useState("");
   const [dataDeposito, setDataDeposito] = useState(oggiYmd);
   const [file, setFile] = useState<File | null>(null);
 
@@ -82,7 +81,6 @@ function SaldoPage() {
         data: {
           igreja_id: igreja.id,
           valor: v,
-          numero_transacao: numero.trim(),
           data_deposito: dataDeposito || null,
           imagem: { base64, contentType: file.type || "image/jpeg", nome: file.name },
         },
@@ -91,7 +89,6 @@ function SaldoPage() {
     onSuccess: () => {
       toast.success("Deposito inviato. In attesa di conferma.");
       setValor("");
-      setNumero("");
       setDataDeposito(oggiYmd());
       setFile(null);
       qc.invalidateQueries({ queryKey: ["depositos-igreja", igreja?.id] });
@@ -157,17 +154,6 @@ function SaldoPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="numero">Nº transazione</Label>
-            <Input
-              id="numero"
-              required
-              maxLength={100}
-              value={numero}
-              onChange={(e) => setNumero(e.target.value)}
-              placeholder="CRO / riferimento bonifico"
-            />
-          </div>
-          <div className="space-y-1.5">
             <Label htmlFor="data">Data del bonifico</Label>
             <Input
               id="data"
@@ -207,7 +193,8 @@ function SaldoPage() {
                   <div>
                     <div className="font-medium">{currency.format(d.valor)}</div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      {d.numero_transacao} · bonifico del {dataBonifico(d)}
+                      {d.numero_transacao ? `${d.numero_transacao} · ` : ""}bonifico del{" "}
+                      {dataBonifico(d)}
                     </div>
                     {d.observacao_admin && (
                       <p className="mt-1 text-xs text-muted-foreground">{d.observacao_admin}</p>

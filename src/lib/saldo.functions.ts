@@ -49,7 +49,8 @@ export const listarDepositosIgreja = createServerFn({ method: "GET" })
 const criarDepositoSchema = z.object({
   igreja_id: z.string().uuid(),
   valor: z.number().positive().max(1_000_000),
-  numero_transacao: z.string().min(1).max(100),
+  /** CRO / riferimento: non più richiesto (resta per i depositi vecchi). */
+  numero_transacao: z.string().max(100).optional(),
   data_deposito: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -93,7 +94,7 @@ export const criarDeposito = createServerFn({ method: "POST" })
       op(d, ctx, {
         igreja_id: data.igreja_id,
         valor: roundMoney(data.valor),
-        numero_transacao: data.numero_transacao,
+        numero_transacao: data.numero_transacao ?? "",
         data_deposito: data.data_deposito ?? null,
         imagem_url: uploaded.viewUrl,
         drive_file_id: uploaded.fileId,

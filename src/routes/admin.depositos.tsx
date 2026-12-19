@@ -192,7 +192,9 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
             </div>
           )}
           <div className="mt-2 text-lg font-semibold">{currency.format(deposito.valor)}</div>
-          <div className="text-sm text-muted-foreground">Nº {deposito.numero_transacao}</div>
+          {deposito.numero_transacao && (
+            <div className="text-sm text-muted-foreground">Nº {deposito.numero_transacao}</div>
+          )}
         </div>
         <span className="text-xs text-muted-foreground">
           {STATUS_LABEL[deposito.status] ?? deposito.status}
