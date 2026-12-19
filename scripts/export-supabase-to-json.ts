@@ -82,9 +82,12 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
 
   const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  // Chiave segreta: SUPABASE_SERVICE_ROLE_KEY (vecchio nome) o SUPABASE_SECRET_KEY (sb_secret_...).
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)?.trim();
   if (!url || !key) {
-    console.error("Mancano SUPABASE_URL e/o SUPABASE_SERVICE_ROLE_KEY nel .env.");
+    console.error(
+      "Mancano SUPABASE_URL e/o SUPABASE_SECRET_KEY (o SUPABASE_SERVICE_ROLE_KEY) nel .env.",
+    );
     process.exit(1);
   }
 
