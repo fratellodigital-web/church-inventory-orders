@@ -31,6 +31,12 @@ export type StoreOptions = {
   /** Prefisso del nome dei backup. */
   backupPrefix?: string;
   logger?: Pick<Console, "warn" | "error">;
+  /**
+   * Ogni quanto (ms) una lettura controlla se il file è cambiato fuori dall'app (es. modifica a mano
+   * su Drive). Tra un controllo e l'altro le letture sono servite dalla memoria. 0 = mai in lettura
+   * (le scritture controllano sempre). Default 30 s.
+   */
+  refreshIntervalMs?: number;
 };
 
 export type MutationContext = {
@@ -84,6 +90,8 @@ export class DataStore {
   private loading: Promise<void> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private lastBackupDay: string | null = null;
+  private readonly refreshIntervalMs: number;
+  private lastCheckAt = 0;
   /** Ultimo errore di caricamento (file non valido): l'app continua con l'ultima versione buona. */
   lastLoadError: Error | null = null;
 
@@ -95,6 +103,7 @@ export class DataStore {
     this.dailyBackup = opts.dailyBackup ?? true;
     this.backupPrefix = opts.backupPrefix ?? "fondo-biblico-dati";
     this.logger = opts.logger ?? console;
+    this.refreshIntervalMs = opts.refreshIntervalMs ?? 30_000;
   }
 
   get backendName() {
@@ -108,6 +117,7 @@ export class DataStore {
    *   se non c'è, lancia InvalidDataFileError. Non sovrascrive MAI un file non valido.
    */
   private async loadFromBackend(): Promise<void> {
+    this.lastCheckAt = Date.now();
     const snap = await this.backend.read();
     if (snap.content === null) {
       const fresh = emptyDataFile();
@@ -151,8 +161,19 @@ export class DataStore {
 
   /** Dati correnti, solo lettura. Non modificare l'oggetto restituito: usare `mutate()`. */
   async read(): Promise<Readonly<FondoData>> {
-    const f = await this.ensureLoaded();
-    return f.data;
+    await this.ensureLoaded();
+    if (this.refreshIntervalMs > 0 && Date.now() - this.lastCheckAt > this.refreshIntervalMs) {
+      try {
+        await this.refresh();
+      } catch (e) {
+        // Drive irraggiungibile un attimo: continuiamo con la copia in memoria.
+        this.logger.warn(
+          `[db] controllo aggiornamenti fallito:`,
+          e instanceof Error ? e.message : e,
+        );
+      }
+    }
+    return this.file!.data;
   }
 
   /** Copia completa del file (busta + history), per export/debug. */
@@ -164,6 +185,7 @@ export class DataStore {
   async refresh(): Promise<void> {
     await this.enqueue(async () => {
       await this.ensureLoaded();
+      this.lastCheckAt = Date.now();
       const remote = await this.backend.getRevision();
       if (remote !== this.revision) await this.loadFromBackend();
     });
