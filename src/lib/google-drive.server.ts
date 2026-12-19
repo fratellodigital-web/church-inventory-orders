@@ -317,6 +317,95 @@ export async function downloadFileWithMeta(
   }
 }
 
+// ---------------------------------------------------------------------------
+// File privati (es. file dati JSON): NIENTE link pubblico.
+// ---------------------------------------------------------------------------
+
+export type PrivateFileMeta = { fileId: string; version: string };
+
+/** Cerca un file per nome nella cartella radice (o in una sottocartella). null se non esiste. */
+export async function findPrivateFile(
+  name: string,
+  subfolders: string[] = [],
+): Promise<PrivateFileMeta | null> {
+  try {
+    const drive = getDrive();
+    const parentId = await resolveParentFolder(subfolders);
+    const escaped = name.replace(/'/g, "\\'");
+    const list = await drive.files.list({
+      q: `name='${escaped}' and '${parentId}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`,
+      fields: "files(id,version)",
+      orderBy: "createdTime",
+      pageSize: 10,
+      ...listOpts,
+    });
+    const files = list.data.files ?? [];
+    if (files.length > 1) {
+      console.warn(`[drive] più file chiamati "${name}": uso il più vecchio (${files[0].id}).`);
+    }
+    const f = files[0];
+    if (!f?.id) return null;
+    return { fileId: f.id, version: String(f.version ?? "") };
+  } catch (e) {
+    throw wrapDriveError(e);
+  }
+}
+
+/** `version` del file su Drive: aumenta a ogni modifica, anche fatte a mano. */
+export async function getFileVersion(fileId: string): Promise<string> {
+  try {
+    const drive = getDrive();
+    const res = await drive.files.get({ fileId, fields: "version", ...driveOpts });
+    return String(res.data.version ?? "");
+  } catch (e) {
+    throw wrapDriveError(e);
+  }
+}
+
+/** Crea un file privato (senza link pubblico). */
+export async function createPrivateFile(opts: {
+  name: string;
+  content: string;
+  mimeType?: string;
+  subfolders?: string[];
+}): Promise<PrivateFileMeta> {
+  try {
+    const drive = getDrive();
+    const parentId = await resolveParentFolder(opts.subfolders ?? []);
+    const mimeType = opts.mimeType ?? "application/json";
+    const created = await drive.files.create({
+      requestBody: { name: opts.name, parents: [parentId], mimeType },
+      media: { mimeType, body: Readable.from(Buffer.from(opts.content, "utf8")) },
+      fields: "id,version",
+      ...driveOpts,
+    });
+    if (!created.data.id) throw new Error("Drive create failed: no file id returned");
+    return { fileId: created.data.id, version: String(created.data.version ?? "") };
+  } catch (e) {
+    throw wrapDriveError(e);
+  }
+}
+
+/** Sostituisce il contenuto di un file esistente. Restituisce la nuova `version`. */
+export async function updateFileContent(
+  fileId: string,
+  content: string,
+  mimeType = "application/json",
+): Promise<string> {
+  try {
+    const drive = getDrive();
+    const res = await drive.files.update({
+      fileId,
+      media: { mimeType, body: Readable.from(Buffer.from(content, "utf8")) },
+      fields: "version",
+      ...driveOpts,
+    });
+    return String(res.data.version ?? "");
+  } catch (e) {
+    throw wrapDriveError(e);
+  }
+}
+
 export async function downloadFile(fileId: string): Promise<Buffer> {
   try {
     const drive = getDrive();
