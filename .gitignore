@@ -35,6 +35,9 @@ secrets/
 *.sln
 *.sw?
 
+# Dati locali (DATA_BACKEND=local)
+/data/
+
 # Build outputs & local files
 .vercel/
 Arquivo Geral.zip
