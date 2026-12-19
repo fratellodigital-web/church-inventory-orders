@@ -5,10 +5,14 @@ import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server
 const COOKIE_NAME = "fb_admin";
 const MAX_AGE = 60 * 60 * 8; // 8h
 
+const DEV_SECRET = "fondo-biblico-dev-secret-non-usare-in-produzione";
+
 function getSecret() {
-  const s = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!s) throw new Error("Missing server secret");
-  return s;
+  const s = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (s) return s;
+  // In sviluppo locale va bene un segreto fisso; in produzione deve esserci ADMIN_SESSION_SECRET.
+  if (process.env.NODE_ENV !== "production") return DEV_SECRET;
+  throw new Error("Manca ADMIN_SESSION_SECRET (segreto per firmare il cookie admin).");
 }
 
 function sign(payload: string) {

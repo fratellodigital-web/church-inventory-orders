@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DataInputIt } from "@/components/DataInputIt";
 import { useIgrejaSelecionada } from "@/lib/cart-store";
 import { toast } from "sonner";
 import { Wallet } from "lucide-react";
@@ -23,6 +24,20 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+/** Oggi in Italia, AAAA-MM-GG. */
+function oggiYmd(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+}
+
+/** Giorno del bonifico da mostrare: data_deposito, o created_at per i depositi vecchi. */
+function dataBonifico(d: { data_deposito?: string | null; created_at: string }): string {
+  if (d.data_deposito) {
+    const [y, m, g] = d.data_deposito.split("-");
+    return `${g}/${m}/${y}`;
+  }
+  return new Date(d.created_at).toLocaleDateString("it-IT");
+}
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -41,7 +56,7 @@ function SaldoPage() {
   const criar = useServerFn(criarDeposito);
 
   const [valor, setValor] = useState("");
-  const [numero, setNumero] = useState("");
+  const [dataDeposito, setDataDeposito] = useState(oggiYmd);
   const [file, setFile] = useState<File | null>(null);
 
   const { data: saldoData, isLoading: loadingSaldo } = useQuery({
@@ -62,12 +77,15 @@ function SaldoPage() {
       if (!file) throw new Error("Allega l'immagine del bonifico");
       const v = Number(valor.replace(",", "."));
       if (!Number.isFinite(v) || v <= 0) throw new Error("Importo non valido");
+      if (!dataDeposito) throw new Error("Data del bonifico non valida (gg/mm/aaaa)");
+      if (dataDeposito > oggiYmd())
+        throw new Error("La data del bonifico non può essere nel futuro");
       const base64 = await fileToBase64(file);
       return criar({
         data: {
           igreja_id: igreja.id,
           valor: v,
-          numero_transacao: numero.trim(),
+          data_deposito: dataDeposito || null,
           imagem: { base64, contentType: file.type || "image/jpeg", nome: file.name },
         },
       });
@@ -75,7 +93,7 @@ function SaldoPage() {
     onSuccess: () => {
       toast.success("Deposito inviato. In attesa di conferma.");
       setValor("");
-      setNumero("");
+      setDataDeposito(oggiYmd());
       setFile(null);
       qc.invalidateQueries({ queryKey: ["depositos-igreja", igreja?.id] });
     },
@@ -90,10 +108,14 @@ function SaldoPage() {
         rightSlot={
           <div className="flex gap-2">
             <Link to="/meus-pedidos">
-              <Button variant="outline" size="sm">Ordini</Button>
+              <Button variant="outline" size="sm">
+                Ordini
+              </Button>
             </Link>
             <Link to="/catalogo">
-              <Button variant="outline" size="sm">Nuovo ordine</Button>
+              <Button variant="outline" size="sm">
+                Nuovo ordine
+              </Button>
             </Link>
           </div>
         }
@@ -136,15 +158,8 @@ function SaldoPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="numero">Nº transazione</Label>
-            <Input
-              id="numero"
-              required
-              maxLength={100}
-              value={numero}
-              onChange={(e) => setNumero(e.target.value)}
-              placeholder="CRO / riferimento bonifico"
-            />
+            <Label htmlFor="data">Data del bonifico</Label>
+            <DataInputIt id="data" required value={dataDeposito} onChange={setDataDeposito} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="img">Immagine del bonifico</Label>
@@ -175,7 +190,8 @@ function SaldoPage() {
                   <div>
                     <div className="font-medium">{currency.format(d.valor)}</div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      {d.numero_transacao} · {new Date(d.created_at).toLocaleString("it-IT")}
+                      {d.numero_transacao ? `${d.numero_transacao} · ` : ""}bonifico del{" "}
+                      {dataBonifico(d)}
                     </div>
                     {d.observacao_admin && (
                       <p className="mt-1 text-xs text-muted-foreground">{d.observacao_admin}</p>

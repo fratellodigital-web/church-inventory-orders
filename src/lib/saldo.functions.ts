@@ -1,4 +1,4 @@
-// Public server functions for church saldo / deposits.
+// Public server functions for church saldo / deposits. Dati: file JSON (src/lib/db).
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { roundMoney } from "./money";
@@ -14,6 +14,11 @@ function sanitizeDriveFilePart(value: string, maxLen = 60): string {
   );
 }
 
+async function db() {
+  const { getStore } = await import("./db/index.server");
+  return getStore();
+}
+
 function formatDateYmd(d = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -26,16 +31,10 @@ export const obterSaldoIgreja = createServerFn({ method: "GET" })
     igreja_id: z.string().uuid().parse(d.igreja_id),
   }))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: igreja, error } = await supabaseAdmin
-      .from("igrejas")
-      .select("id, nome, saldo")
-      .eq("id", data.igreja_id)
-      .eq("ativo", true)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    const { igrejaAtivaSaldo } = await import("./db/queries");
+    const igreja = igrejaAtivaSaldo(await (await db()).read(), data.igreja_id);
     if (!igreja) throw new Error("Chiesa non valida");
-    return { id: igreja.id, nome: igreja.nome, saldo: Number(igreja.saldo ?? 0) };
+    return igreja;
   });
 
 export const listarDepositosIgreja = createServerFn({ method: "GET" })
@@ -43,26 +42,19 @@ export const listarDepositosIgreja = createServerFn({ method: "GET" })
     igreja_id: z.string().uuid().parse(d.igreja_id),
   }))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("depositos")
-      .select(
-        "id, valor, numero_transacao, imagem_url, status, observacao_admin, created_at, confirmado_em, rejeitado_em",
-      )
-      .eq("igreja_id", data.igreja_id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw new Error(error.message);
-    return (rows ?? []).map((r) => ({
-      ...r,
-      valor: Number(r.valor),
-    }));
+    const { depositosDaIgreja } = await import("./db/queries");
+    return depositosDaIgreja(await (await db()).read(), data.igreja_id);
   });
 
 const criarDepositoSchema = z.object({
   igreja_id: z.string().uuid(),
   valor: z.number().positive().max(1_000_000),
-  numero_transacao: z.string().min(1).max(100),
+  /** CRO / riferimento: non più richiesto (resta per i depositi vecchi). */
+  numero_transacao: z.string().max(100).optional(),
+  data_deposito: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish(),
   imagem: z.object({
     base64: z.string().min(1),
     contentType: z.string(),
@@ -73,14 +65,8 @@ const criarDepositoSchema = z.object({
 export const criarDeposito = createServerFn({ method: "POST" })
   .inputValidator((d) => criarDepositoSchema.parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: igreja, error: igErr } = await supabaseAdmin
-      .from("igrejas")
-      .select("id, nome, ativo")
-      .eq("id", data.igreja_id)
-      .maybeSingle();
-    if (igErr) throw new Error(igErr.message);
+    const store = await db();
+    const igreja = (await store.read()).igrejas.find((i) => i.id === data.igreja_id);
     if (!igreja || !igreja.ativo) throw new Error("Chiesa non valida");
 
     const allowed = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"];
@@ -90,7 +76,9 @@ export const criarDeposito = createServerFn({ method: "POST" })
     const bytes = Buffer.from(data.imagem.base64, "base64");
     if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("Immagine più grande di 5 MB");
 
-    const ext = (data.imagem.nome.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const ext = (data.imagem.nome.split(".").pop() || "bin")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
     const driveFileName = `${formatDateYmd()}_${sanitizeDriveFilePart(igreja.nome)}_deposito.${ext}`;
 
     const { uploadFile } = await import("./google-drive.server");
@@ -101,20 +89,15 @@ export const criarDeposito = createServerFn({ method: "POST" })
       subfolders: ["depositos", data.igreja_id],
     });
 
-    const valor = roundMoney(data.valor);
-    const { data: row, error } = await supabaseAdmin
-      .from("depositos")
-      .insert({
+    const { criarDeposito: op } = await import("./db/operations");
+    return store.mutate({ text: `Nuovo deposito (${igreja.nome})`, user: igreja.nome }, (d, ctx) =>
+      op(d, ctx, {
         igreja_id: data.igreja_id,
-        valor,
-        numero_transacao: data.numero_transacao.trim(),
+        valor: roundMoney(data.valor),
+        numero_transacao: data.numero_transacao ?? "",
+        data_deposito: data.data_deposito ?? null,
         imagem_url: uploaded.viewUrl,
         drive_file_id: uploaded.fileId,
-        status: "pendente",
-      })
-      .select("id, status")
-      .single();
-    if (error || !row) throw new Error(error?.message || "Errore nel deposito");
-
-    return { id: row.id, status: row.status };
+      }),
+    );
   });

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Switch } from "@/components/ui/switch";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { SETTORI, formatSettore } from "@/lib/settori";
 
 export const Route = createFileRoute("/admin/igrejas")({ component: IgrejasPage });
 
@@ -24,11 +25,6 @@ type Igreja = {
   saldo?: number;
 };
 
-function formatLocalidade(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/(^|\s|')\p{L}/gu, (m) => m.toUpperCase());
-}
 
 function IgrejasPage() {
   const list = useServerFn(adminListarIgrejas);
@@ -56,7 +52,7 @@ function IgrejasPage() {
             <thead className="border-b border-border bg-secondary text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-2">Nome</th>
-                <th className="px-4 py-2">Località</th>
+                <th className="px-4 py-2">Settore</th>
                 <th className="px-4 py-2">Codice</th>
                 <th className="px-4 py-2">Responsabile</th>
                 <th className="px-4 py-2">Telefono</th>
@@ -71,7 +67,7 @@ function IgrejasPage() {
                 return (
                   <tr key={igreja.id}>
                     <td className="px-4 py-2 font-medium">{igreja.nome}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{igreja.regiao ? formatLocalidade(igreja.regiao) : "—"}</td>
+                    <td className="px-4 py-2 text-muted-foreground">{formatSettore(igreja.regiao)}</td>
                     <td className="px-4 py-2 text-muted-foreground">{igreja.cidade ?? "—"}</td>
                     <td className="px-4 py-2 text-muted-foreground">{igreja.responsavel ?? "—"}</td>
                     <td className="px-4 py-2 text-muted-foreground">{igreja.telefone ?? "—"}</td>
@@ -127,7 +123,19 @@ function IgrejaDialog({ igreja, onClose }: { igreja: Igreja | null; onClose: () 
       <DialogHeader><DialogTitle>{igreja ? "Modifica chiesa" : "Nuova chiesa"}</DialogTitle></DialogHeader>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); mut.mutate(); }}>
         <div><Label>Nome</Label><Input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} required /></div>
-        <div><Label>Località</Label><Input value={form.regiao} onChange={(e) => setForm({ ...form, regiao: e.target.value })} placeholder="Ex.: Belvedere, Codogno..." /></div>
+        <div>
+          <Label>Settore</Label>
+          <select
+            value={form.regiao}
+            onChange={(e) => setForm({ ...form, regiao: e.target.value })}
+            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <option value="">— Nessuno —</option>
+            {SETTORI.map((s) => (
+              <option key={s} value={s}>{formatSettore(s)}</option>
+            ))}
+          </select>
+        </div>
         <div><Label>Codice</Label><Input value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} /></div>
         <div><Label>Responsabile</Label><Input value={form.responsavel} onChange={(e) => setForm({ ...form, responsavel: e.target.value })} /></div>
         <div><Label>Telefono</Label><Input value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></div>

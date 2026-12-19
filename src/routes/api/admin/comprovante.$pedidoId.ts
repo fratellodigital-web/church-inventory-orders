@@ -12,14 +12,10 @@ export const Route = createFileRoute("/api/admin/comprovante/$pedidoId")({
 
         const pedidoId = String(params.pedidoId);
         try {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: pedido, error } = await supabaseAdmin
-            .from("pedidos")
-            .select("comprovante_url, comprovante_drive_file_id")
-            .eq("id", pedidoId)
-            .maybeSingle();
+          const { getStore } = await import("@/lib/db/index.server");
+          const { comprovanteDoPedido } = await import("@/lib/db/queries");
+          const pedido = comprovanteDoPedido(await getStore().read(), pedidoId);
 
-          if (error) throw new Error(error.message);
           if (!pedido?.comprovante_url && !pedido?.comprovante_drive_file_id) {
             return new Response("Ricevuta non trovata", { status: 404 });
           }

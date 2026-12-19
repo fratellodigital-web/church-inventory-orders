@@ -12,12 +12,8 @@ export const Route = createFileRoute("/api/public/documento/$numero")({
         };
 
         try {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: doc } = await supabaseAdmin
-            .from("documentos_saida")
-            .select("drive_file_id")
-            .eq("numero", numero)
-            .maybeSingle();
+          const { getStore } = await import("@/lib/db/index.server");
+          const doc = (await getStore().read()).documentosSaida.find((d) => d.numero === numero);
 
           if (doc?.drive_file_id) {
             const { downloadFile } = await import("@/lib/google-drive.server");

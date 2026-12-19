@@ -80,12 +80,20 @@ function CatalogoPage() {
             {filtered.map((p) => {
               const inCart = items.find((c) => c.produto_id === p.id);
               const remaining = p.estoque_disponivel - (inCart?.quantidade ?? 0);
+              const esaurito = p.estoque_disponivel <= 0;
               return (
                 <article
                   key={p.id}
-                  className="flex flex-col rounded-lg border border-border bg-card p-4 transition hover:border-foreground/40"
+                  className={`flex flex-col rounded-lg border border-border bg-card p-4 transition ${
+                    esaurito ? "opacity-60" : "hover:border-foreground/40"
+                  }`}
                 >
-                  <div className="mb-3 flex h-32 items-center justify-center overflow-hidden rounded-md bg-secondary">
+                  <div className="relative mb-3 flex h-32 items-center justify-center overflow-hidden rounded-md bg-secondary">
+                    {esaurito && (
+                      <span className="absolute left-2 top-2 z-10 rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-destructive-foreground">
+                        Esaurito
+                      </span>
+                    )}
                     {p.foto_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={p.foto_url} alt={p.nome} className="h-full w-full object-cover" />
@@ -116,7 +124,13 @@ function CatalogoPage() {
                         toast.success(`${p.nome} aggiunto`);
                       }}
                     >
-                      <Plus className="mr-1 h-3 w-3" /> Aggiungi
+                      {esaurito ? (
+                        "Esaurito"
+                      ) : (
+                        <>
+                          <Plus className="mr-1 h-3 w-3" /> Aggiungi
+                        </>
+                      )}
                     </Button>
                   </div>
                 </article>

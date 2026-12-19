@@ -1,26 +1,13 @@
 // PDF generation for documento de saída using pdf-lib.
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getStore } from "./db/index.server";
+import { documentoSaidaCompleto } from "./db/queries";
 
 export async function gerarDocumentoSaidaPDF(numero: string): Promise<Uint8Array> {
-  const { data: doc, error } = await supabaseAdmin
-    .from("documentos_saida")
-    .select(
-      "numero, created_at, pedidos(numero, observacao, solicitante_nome, igrejas(nome, cidade, responsavel, telefone), pedido_itens(quantidade, snapshot_nome, snapshot_unidade))",
-    )
-    .eq("numero", numero)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
+  const doc = documentoSaidaCompleto(await getStore().read(), numero);
   if (!doc || !doc.pedidos) throw new Error("Documento non trovato");
 
-  const pedido = doc.pedidos as {
-    numero: string;
-    observacao: string | null;
-    solicitante_nome: string | null;
-    igrejas: { nome: string; cidade: string | null; responsavel: string | null; telefone: string | null } | null;
-    pedido_itens: { quantidade: number; snapshot_nome: string; snapshot_unidade: string }[];
-  };
+  const pedido = doc.pedidos;
 
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([595, 842]); // A4
@@ -38,10 +25,13 @@ export async function gerarDocumentoSaidaPDF(numero: string): Promise<Uint8Array
 
   y -= 30;
   page.drawText(`Nº ${doc.numero}`, { x, y, size: 14, font: bold, color: black });
-  page.drawText(
-    `Emesso il ${new Date(doc.created_at).toLocaleString("it-IT")}`,
-    { x: 320, y, size: 10, font, color: gray },
-  );
+  page.drawText(`Emesso il ${new Date(doc.created_at).toLocaleString("it-IT")}`, {
+    x: 320,
+    y,
+    size: 10,
+    font,
+    color: gray,
+  });
 
   y -= 30;
   page.drawLine({ start: { x, y }, end: { x: 545, y }, thickness: 0.5, color: gray });

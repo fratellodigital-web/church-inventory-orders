@@ -1,75 +1,69 @@
-# Desenvolvimento local — banco de teste (Supabase + OrbStack)
+# Desenvolvimento local
 
-Produção (Vercel) usa o projeto Supabase Cloud. Em local usamos **OrbStack** + CLI Supabase.
+O app não usa mais banco de dados: todos os dados ficam em **um arquivo JSON**
+(`fondo-biblico-dati.json`, mesmo formato do Amministra). O código fica em [`src/lib/db`](../src/lib/db).
 
-## Pré-requisitos
+- **Local:** o arquivo fica em `./data/fondo-biblico-dati.json` (pasta no `.gitignore`).
+- **Produção:** o arquivo fica no Google Drive, na pasta `GOOGLE_DRIVE_FOLDER_ID`.
 
-- **macOS Sonoma (14) ou superior** — OrbStack não instala em Monterey/Ventura via Homebrew
-- [OrbStack](https://orbstack.dev/) instalado e aberto (`Running`)
-  - `brew install --cask orbstack` **ou** baixar no site
-- [Supabase CLI](https://supabase.com/docs/guides/cli) (`supabase --version`)
+Não precisa de Docker, OrbStack nem Supabase.
 
-Confirme: `docker version` e `docker ps` (o Docker CLI vem com o OrbStack).
+## Subir o app
 
-## Subir tudo: `pnpm dev`
-
-```bash
-pnpm dev
-```
-
-O script [`scripts/dev-local.sh`](../scripts/dev-local.sh) faz, nesta ordem:
-
-1. Abre o **OrbStack**
-2. Espera o **Docker** ficar pronto (até ~60s)
-3. `supabase start` (banco local)
-4. `vite dev`
-
-Só a app (banco já no ar): `pnpm dev:app`
-
-## Configurar `.env` (uma vez)
-
-Depois do primeiro `supabase start`:
+1. Copie `.env.example` para `.env` e deixe `DATA_BACKEND="local"`.
+2. Rode:
 
 ```bash
-pnpm db:status
+pnpm install
+pnpm dev:app
 ```
 
-Copie **API URL**, **anon key** e **service_role key** para o `.env` (veja `.env.example`).
+- App: http://localhost:5173
+- Admin: senha **`admin`**
 
-Exemplo típico:
+No primeiro acesso o app cria `./data/fondo-biblico-dati.json` vazio (só com a senha do admin).
+Para recomeçar do zero, apague esse arquivo.
 
-```env
-SUPABASE_URL=http://127.0.0.1:54321
-VITE_SUPABASE_URL=http://127.0.0.1:54321
-SUPABASE_PUBLISHABLE_KEY=<anon key>
-VITE_SUPABASE_PUBLISHABLE_KEY=<anon key>
-SUPABASE_SERVICE_ROLE_KEY=<service_role key>
-```
+## Testar com os dados reais
 
-## Só o banco / reset
+Com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no `.env` (só leitura no Supabase):
 
 ```bash
-pnpm db:start
-pnpm db:reset   # reaplica migrations + seed (admin password: admin)
-pnpm db:stop
-pnpm db:status
+pnpm db:export --dry-run   # confere e mostra os totais, não grava nada
+pnpm db:export             # grava ./data/fondo-biblico-dati.json
 ```
 
-- App: http://127.0.0.1:5173  
-- Studio: http://127.0.0.1:54323  
+Se o arquivo já existir, use `--force` (antes ele faz uma cópia `.bak-…`).
 
-## Produção (Vercel)
+## Testes
 
-No painel da Vercel, mantenha as variáveis do **projeto Supabase Cloud** (não `127.0.0.1`).
+```bash
+pnpm test
+```
 
-## Google Drive
+## Como os dados são gravados
 
-Uploads usam `GOOGLE_DRIVE_*`. Sem credenciais, o SQL local funciona; uploads falham. Ver `GOOGLE_DRIVE_SETUP.md`.
+- Toda alteração passa por `getStore().mutate(...)`, uma de cada vez, e é gravada inteira de uma vez
+  (pedido + estoque + movimentações juntos, ou nada).
+- Antes de gravar, o app confere se o arquivo foi mudado por fora (ex.: editado à mão no Drive);
+  se foi, recarrega e refaz a alteração por cima.
+- Arquivo inválido (JSON quebrado, campo errado): o app não sobrescreve; continua com a última versão boa
+  e bloqueia gravações até o arquivo ser corrigido.
+- Cada alteração entra no `history` do arquivo; há um backup por dia em `backup/`.
+- **Importante:** a fila de gravação vale dentro de um processo. Em produção o app deve rodar em
+  **uma única instância** (servidor Node fixo, não serverless).
+
+## Arquivo no Drive
+
+Com `DATA_BACKEND="drive"` e as credenciais do Google no `.env`, o app usa o arquivo do Drive
+(veja `GOOGLE_DRIVE_SETUP.md`). Para criar o arquivo lá a partir do Supabase: `pnpm db:export --drive`.
+Evite editar o JSON à mão no Drive com o app no ar.
 
 ## Problemas comuns
 
 | Sintoma | O que fazer |
 |---------|-------------|
-| `OrbStack não encontrado` | Instalar OrbStack (Sonoma+) e abrir o app |
-| Timeout Docker 60s | Abrir OrbStack até ficar Running; `docker ps` |
-| `This cask does not run on macOS versions older than Sonoma` | Atualizar o macOS ou usar um Mac com Sonoma+ / projeto Supabase Cloud de staging |
+| `File dati non valido` | O JSON tem erro; a mensagem diz o campo. Corrija o arquivo (ou restaure um backup). |
+| Login admin não funciona em local | Apague `./data/fondo-biblico-dati.json` para recriar com a senha `admin`. |
+| `Manca ADMIN_SESSION_SECRET` | Em produção, configure a variável `ADMIN_SESSION_SECRET`. |
+| Upload de imagem/PDF falha em local | Normal sem credenciais do Google; o resto funciona. |
