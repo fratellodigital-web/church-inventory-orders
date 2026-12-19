@@ -6,6 +6,7 @@ import {
   adminListarDepositos,
   adminConfirmarDeposito,
   adminRejeitarDeposito,
+  adminAlterarDataDeposito,
 } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,20 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+/** Oggi in Italia, AAAA-MM-GG (valore per <input type="date">). */
+function oggiYmd(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+}
+
+/** Giorno del bonifico da mostrare: data_deposito, o created_at per i depositi vecchi. */
+function dataBonifico(d: { data_deposito?: string | null; created_at: string }): string {
+  if (d.data_deposito) {
+    const [y, m, g] = d.data_deposito.split("-");
+    return `${g}/${m}/${y}`;
+  }
+  return new Date(d.created_at).toLocaleDateString("it-IT");
+}
 
 function DepositosPage() {
   const [status, setStatus] = useState("pendente");
@@ -74,6 +89,7 @@ type DepositoRow = {
   id: string;
   valor: number;
   numero_transacao: string;
+  data_deposito: string | null;
   imagem_url: string | null;
   status: string;
   observacao_admin: string | null;
@@ -86,6 +102,10 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
   const confirmar = useServerFn(adminConfirmarDeposito);
   const rejeitar = useServerFn(adminRejeitarDeposito);
   const [nota, setNota] = useState("");
+  const alterarData = useServerFn(adminAlterarDataDeposito);
+  const dataAttuale = deposito.data_deposito ?? deposito.created_at.slice(0, 10);
+  const [editData, setEditData] = useState(false);
+  const [novaData, setNovaData] = useState(dataAttuale);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["admin-depositos"] });
@@ -110,6 +130,16 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const mData = useMutation({
+    mutationFn: () => alterarData({ data: { id: deposito.id, data_deposito: novaData } }),
+    onSuccess: () => {
+      toast.success("Data del deposito aggiornata");
+      setEditData(false);
+      refresh();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const igreja = deposito.igrejas;
 
   return (
@@ -118,8 +148,49 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
         <div>
           <div className="font-medium">{igreja?.nome ?? "—"}</div>
           <div className="mt-0.5 text-xs text-muted-foreground">
-            {igreja?.cidade ?? ""} · {new Date(deposito.created_at).toLocaleString("it-IT")}
+            {igreja?.cidade ?? ""} · inviato il{" "}
+            {new Date(deposito.created_at).toLocaleString("it-IT")}
           </div>
+          {editData ? (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <Input
+                type="date"
+                aria-label="Data del bonifico"
+                className="h-8 w-auto"
+                max={oggiYmd()}
+                value={novaData}
+                onChange={(e) => setNovaData(e.target.value)}
+              />
+              <Button
+                size="sm"
+                onClick={() => mData.mutate()}
+                disabled={mData.isPending || !novaData}
+              >
+                {mData.isPending ? "..." : "Salva"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setNovaData(dataAttuale);
+                  setEditData(false);
+                }}
+              >
+                Annulla
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Bonifico del {dataBonifico(deposito)}{" "}
+              <button
+                type="button"
+                className="underline underline-offset-2 hover:text-foreground"
+                onClick={() => setEditData(true)}
+              >
+                Modifica
+              </button>
+            </div>
+          )}
           <div className="mt-2 text-lg font-semibold">{currency.format(deposito.valor)}</div>
           <div className="text-sm text-muted-foreground">Nº {deposito.numero_transacao}</div>
         </div>
@@ -157,7 +228,11 @@ function DepositoCard({ deposito }: { deposito: DepositoRow }) {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => mOk.mutate()} disabled={mOk.isPending || mNo.isPending}>
+            <Button
+              size="sm"
+              onClick={() => mOk.mutate()}
+              disabled={mOk.isPending || mNo.isPending}
+            >
               {mOk.isPending ? "..." : "Conferma"}
             </Button>
             <Button

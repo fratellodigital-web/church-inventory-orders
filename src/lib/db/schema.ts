@@ -31,6 +31,8 @@ const textOrNull = z.string().nullable();
 const intNonNeg = z.number().int().nonnegative();
 const money = z.number().finite();
 const moneyNonNeg = z.number().finite().nonnegative();
+/** Data di calendario AAAA-MM-GG. */
+export const DATA_YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 export const igrejaSchema = z.object({
   id,
@@ -115,6 +117,8 @@ export const depositoSchema = z.object({
   igreja_id: id,
   valor: z.number().finite().positive(),
   numero_transacao: z.string(),
+  /** Giorno del bonifico (AAAA-MM-GG). null nei depositi vecchi: si usa created_at. */
+  data_deposito: z.string().regex(DATA_YMD).nullable().default(null),
   status: z.enum(DEPOSITO_STATUS),
   imagem_url: textOrNull,
   drive_file_id: textOrNull,

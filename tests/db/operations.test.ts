@@ -266,3 +266,41 @@ test("produtos, categorias, igrejas, entrada de estoque e senha", async () => {
   );
   assert.equal((await store.read()).adminConfig!.password, "nuova");
 });
+
+test("depósito: data do bonifico (padrão hoje, informada, corrigida pelo admin, nunca no futuro)", async () => {
+  const { store } = setup();
+  const base = {
+    igreja_id: IG,
+    valor: 10,
+    numero_transacao: "T-2",
+    imagem_url: null,
+    drive_file_id: null,
+  };
+  const semData = await store.mutate({ text: "t" }, (d, ctx) => op.criarDeposito(d, ctx, base));
+  const comData = await store.mutate({ text: "t" }, (d, ctx) =>
+    op.criarDeposito(d, ctx, { ...base, data_deposito: "2026-03-15" }),
+  );
+  let data = await store.read();
+  const hoje = data.depositos.find((x) => x.id === semData.id)!.data_deposito;
+  assert.match(hoje ?? "", /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(data.depositos.find((x) => x.id === comData.id)!.data_deposito, "2026-03-15");
+
+  await store.mutate({ text: "t" }, (d, ctx) =>
+    op.alterarDataDeposito(d, ctx, { id: semData.id, data_deposito: "2026-01-02" }),
+  );
+  data = await store.read();
+  assert.equal(data.depositos.find((x) => x.id === semData.id)!.data_deposito, "2026-01-02");
+
+  await assert.rejects(
+    store.mutate({ text: "t" }, (d, ctx) =>
+      op.alterarDataDeposito(d, ctx, { id: semData.id, data_deposito: "2999-01-01" }),
+    ),
+    /futuro/,
+  );
+  await assert.rejects(
+    store.mutate({ text: "t" }, (d, ctx) =>
+      op.criarDeposito(d, ctx, { ...base, data_deposito: "2026-13-40" }),
+    ),
+    /non valida/,
+  );
+});

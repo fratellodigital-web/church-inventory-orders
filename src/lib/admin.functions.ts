@@ -471,6 +471,22 @@ export const adminConfirmarDeposito = createServerFn({ method: "POST" })
     );
   });
 
+export const adminAlterarDataDeposito = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string; data_deposito: string }) => ({
+    id: z.string().uuid().parse(d.id),
+    data_deposito: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .parse(d.data_deposito),
+  }))
+  .handler(async ({ data }) => {
+    const store = await admin();
+    const { alterarDataDeposito } = await ops();
+    return store.mutate({ text: "Data del deposito modificata", user: ADMIN }, (d, ctx) =>
+      alterarDataDeposito(d, ctx, data),
+    );
+  });
+
 export const adminRejeitarDeposito = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string; observacao_admin?: string | null }) => ({
     id: z.string().uuid().parse(d.id),

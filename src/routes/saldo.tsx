@@ -24,6 +24,20 @@ const STATUS_LABEL: Record<string, string> = {
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
+/** Oggi in Italia, AAAA-MM-GG (valore per <input type="date">). */
+function oggiYmd(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+}
+
+/** Giorno del bonifico da mostrare: data_deposito, o created_at per i depositi vecchi. */
+function dataBonifico(d: { data_deposito?: string | null; created_at: string }): string {
+  if (d.data_deposito) {
+    const [y, m, g] = d.data_deposito.split("-");
+    return `${g}/${m}/${y}`;
+  }
+  return new Date(d.created_at).toLocaleDateString("it-IT");
+}
+
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -42,6 +56,7 @@ function SaldoPage() {
 
   const [valor, setValor] = useState("");
   const [numero, setNumero] = useState("");
+  const [dataDeposito, setDataDeposito] = useState(oggiYmd);
   const [file, setFile] = useState<File | null>(null);
 
   const { data: saldoData, isLoading: loadingSaldo } = useQuery({
@@ -68,6 +83,7 @@ function SaldoPage() {
           igreja_id: igreja.id,
           valor: v,
           numero_transacao: numero.trim(),
+          data_deposito: dataDeposito || null,
           imagem: { base64, contentType: file.type || "image/jpeg", nome: file.name },
         },
       });
@@ -76,6 +92,7 @@ function SaldoPage() {
       toast.success("Deposito inviato. In attesa di conferma.");
       setValor("");
       setNumero("");
+      setDataDeposito(oggiYmd());
       setFile(null);
       qc.invalidateQueries({ queryKey: ["depositos-igreja", igreja?.id] });
     },
@@ -90,10 +107,14 @@ function SaldoPage() {
         rightSlot={
           <div className="flex gap-2">
             <Link to="/meus-pedidos">
-              <Button variant="outline" size="sm">Ordini</Button>
+              <Button variant="outline" size="sm">
+                Ordini
+              </Button>
             </Link>
             <Link to="/catalogo">
-              <Button variant="outline" size="sm">Nuovo ordine</Button>
+              <Button variant="outline" size="sm">
+                Nuovo ordine
+              </Button>
             </Link>
           </div>
         }
@@ -147,6 +168,17 @@ function SaldoPage() {
             />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="data">Data del bonifico</Label>
+            <Input
+              id="data"
+              type="date"
+              required
+              max={oggiYmd()}
+              value={dataDeposito}
+              onChange={(e) => setDataDeposito(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="img">Immagine del bonifico</Label>
             <Input
               id="img"
@@ -175,7 +207,7 @@ function SaldoPage() {
                   <div>
                     <div className="font-medium">{currency.format(d.valor)}</div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      {d.numero_transacao} · {new Date(d.created_at).toLocaleString("it-IT")}
+                      {d.numero_transacao} · bonifico del {dataBonifico(d)}
                     </div>
                     {d.observacao_admin && (
                       <p className="mt-1 text-xs text-muted-foreground">{d.observacao_admin}</p>

@@ -50,6 +50,10 @@ const criarDepositoSchema = z.object({
   igreja_id: z.string().uuid(),
   valor: z.number().positive().max(1_000_000),
   numero_transacao: z.string().min(1).max(100),
+  data_deposito: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish(),
   imagem: z.object({
     base64: z.string().min(1),
     contentType: z.string(),
@@ -90,6 +94,7 @@ export const criarDeposito = createServerFn({ method: "POST" })
         igreja_id: data.igreja_id,
         valor: roundMoney(data.valor),
         numero_transacao: data.numero_transacao,
+        data_deposito: data.data_deposito ?? null,
         imagem_url: uploaded.viewUrl,
         drive_file_id: uploaded.fileId,
       }),

@@ -181,6 +181,7 @@ export function convertSupabaseRows(
     igreja_id: str(r.igreja_id),
     valor: num(r.valor),
     numero_transacao: str(r.numero_transacao),
+    data_deposito: null,
     status: str(r.status) as FondoData["depositos"][number]["status"],
     imagem_url: strOrNull(r.imagem_url),
     drive_file_id: strOrNull(r.drive_file_id),

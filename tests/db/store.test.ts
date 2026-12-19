@@ -276,6 +276,7 @@ test("modificação que quebra a integridade é recusada e nada é gravado", asy
         igreja_id: "igreja-que-nao-existe",
         valor: 50,
         numero_transacao: "T1",
+        data_deposito: null,
         status: "pendente",
         imagem_url: null,
         drive_file_id: null,

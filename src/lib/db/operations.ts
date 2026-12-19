@@ -7,6 +7,7 @@
 import { roundMoney, rimanentePedido, totalPedidoFromItens } from "../money.ts";
 import type { MutationContext } from "./store.ts";
 import { MutationRejectedError } from "./store.ts";
+import { DATA_YMD } from "./schema.ts";
 import type { FondoData, Pedido, Produto } from "./schema.ts";
 
 type Ctx = MutationContext;
@@ -161,7 +162,22 @@ export type CriarDepositoInput = {
   numero_transacao: string;
   imagem_url: string | null;
   drive_file_id: string | null;
+  /** Giorno del bonifico (AAAA-MM-GG). Se assente: oggi. */
+  data_deposito?: string | null;
 };
+
+/** Oggi in Italia, AAAA-MM-GG. */
+function oggiYmd(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+}
+
+function checkDataDeposito(data: string, ctx: Ctx): string {
+  if (!DATA_YMD.test(data) || Number.isNaN(Date.parse(`${data}T00:00:00Z`))) {
+    fail("Data del deposito non valida");
+  }
+  if (data > oggiYmd(ctx.now)) fail("La data del deposito non può essere nel futuro");
+  return data;
+}
 
 export function criarDeposito(d: FondoData, ctx: Ctx, input: CriarDepositoInput) {
   const igreja = d.igrejas.find((i) => i.id === input.igreja_id);
@@ -172,6 +188,9 @@ export function criarDeposito(d: FondoData, ctx: Ctx, input: CriarDepositoInput)
     igreja_id: input.igreja_id,
     valor: roundMoney(input.valor),
     numero_transacao: input.numero_transacao.trim(),
+    data_deposito: input.data_deposito
+      ? checkDataDeposito(input.data_deposito, ctx)
+      : oggiYmd(ctx.now),
     status: "pendente",
     imagem_url: input.imagem_url,
     drive_file_id: input.drive_file_id,
@@ -619,6 +638,17 @@ export function confirmarDeposito(
     descricao: "Deposito confermato",
   });
   return { ok: true, saldo: igreja.saldo };
+}
+
+/** L'admin corregge il giorno del bonifico (anche per depositi già confermati). */
+export function alterarDataDeposito(
+  d: FondoData,
+  ctx: Ctx,
+  input: { id: string; data_deposito: string },
+) {
+  const dep = d.depositos.find((x) => x.id === input.id) ?? fail("Deposito non trovato");
+  dep.data_deposito = checkDataDeposito(input.data_deposito, ctx);
+  return { id: dep.id, data_deposito: dep.data_deposito };
 }
 
 export function rejeitarDeposito(
