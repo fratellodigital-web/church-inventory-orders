@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "db:export": "node --env-file-if-exists=.env scripts/export-supabase-to-json.ts"
+    "db:export": "node --env-file-if-exists=.env scripts/export-supabase-to-json.ts",
+    "db:seed-siga": "node --env-file-if-exists=.env scripts/seed-siga-prodotti.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
