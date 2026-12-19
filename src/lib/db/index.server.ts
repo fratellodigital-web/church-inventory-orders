@@ -11,6 +11,7 @@ import type { StorageBackend } from "./backend.ts";
 import { DriveBackend } from "./drive-backend.server.ts";
 import { LocalFileBackend } from "./local-backend.server.ts";
 import { DataStore } from "./store.ts";
+import { emptyDataFile } from "./schema.ts";
 
 export const DATA_FILE_NAME = "fondo-biblico-dati.json";
 
@@ -31,7 +32,20 @@ type GlobalWithStore = typeof globalThis & { [KEY]?: DataStore };
 
 export function getStore(): DataStore {
   const g = globalThis as GlobalWithStore;
-  if (!g[KEY]) g[KEY] = new DataStore(createBackendFromEnv());
+  if (!g[KEY]) {
+    const local = (process.env.DATA_BACKEND ?? "drive").trim().toLowerCase() === "local";
+    g[KEY] = new DataStore(createBackendFromEnv(), {
+      // In locale, al primo avvio, un file vuoto con password admin "admin" (come il vecchio seed.sql).
+      // Su Drive il file si crea con `pnpm db:export --drive`.
+      createInitial: local
+        ? () => {
+            const f = emptyDataFile();
+            f.data.adminConfig = { password: "admin", updated_at: new Date().toISOString() };
+            return f;
+          }
+        : undefined,
+    });
+  }
   return g[KEY]!;
 }
 

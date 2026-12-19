@@ -10,7 +10,6 @@
 //   --force                           → sovrascrive un file già esistente (prima ne fa una copia di sicurezza)
 import fs from "node:fs/promises";
 import path from "node:path";
-import { createClient } from "@supabase/supabase-js";
 
 import {
   SUPABASE_TABLES,
@@ -49,26 +48,32 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, "-");
 }
 
-function makeClient(url: string, key: string) {
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+type Conn = { url: string; key: string };
 
-async function fetchAll(
-  supabase: ReturnType<typeof makeClient>,
-  table: string,
-): Promise<Record<string, unknown>[]> {
+// Lettura diretta dall'API REST di Supabase (PostgREST), senza il pacchetto @supabase/supabase-js,
+// così lo script funziona anche dopo che il pacchetto è stato tolto dal progetto. Solo GET.
+async function fetchAll(conn: Conn, table: string): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from(table)
-      .select("*")
-      .order("id", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(`Lettura ${table} fallita: ${error.message}`);
-    out.push(...((data ?? []) as Record<string, unknown>[]));
-    if (!data || data.length < PAGE) break;
+    const u = new URL(`/rest/v1/${table}`, conn.url);
+    u.searchParams.set("select", "*");
+    u.searchParams.set("order", "id.asc");
+    u.searchParams.set("offset", String(from));
+    u.searchParams.set("limit", String(PAGE));
+    const res = await fetch(u, {
+      method: "GET",
+      headers: {
+        apikey: conn.key,
+        Authorization: `Bearer ${conn.key}`,
+        Accept: "application/json",
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Lettura ${table} fallita: HTTP ${res.status} ${await res.text()}`);
+    }
+    const data = (await res.json()) as Record<string, unknown>[];
+    out.push(...data);
+    if (data.length < PAGE) break;
   }
   return out;
 }
@@ -84,11 +89,11 @@ async function main() {
   }
 
   console.log(`Lettura da Supabase: ${new URL(url).host}`);
-  const supabase = makeClient(url, key);
+  const conn: Conn = { url, key };
 
   const rows = {} as SupabaseRows;
   for (const t of SUPABASE_TABLES) {
-    rows[t] = await fetchAll(supabase, t);
+    rows[t] = await fetchAll(conn, t);
   }
 
   const { file, report } = convertSupabaseRows(rows);

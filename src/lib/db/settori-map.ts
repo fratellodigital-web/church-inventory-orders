@@ -1,5 +1,5 @@
 // Settore (01–04) di ogni chiesa, per codice chiesa (igrejas.cidade).
-// Stessa tabella della migration supabase/migrations/20261214090000_igrejas_settori.sql,
+// Stessa tabella della vecchia migration Supabase 20261214090000_igrejas_settori.sql (rimossa),
 // così l'export non dipende dal fatto che quella migration sia stata eseguita.
 import type { FondoData } from "./schema.ts";
 

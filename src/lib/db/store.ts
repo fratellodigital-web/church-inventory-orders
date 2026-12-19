@@ -37,6 +37,8 @@ export type StoreOptions = {
    * (le scritture controllano sempre). Default 30 s.
    */
   refreshIntervalMs?: number;
+  /** Contenuto del file quando non esiste ancora (default: file vuoto). */
+  createInitial?: () => DataFile;
 };
 
 export type MutationContext = {
@@ -91,6 +93,7 @@ export class DataStore {
   private queue: Promise<unknown> = Promise.resolve();
   private lastBackupDay: string | null = null;
   private readonly refreshIntervalMs: number;
+  private readonly createInitial: () => DataFile;
   private lastCheckAt = 0;
   /** Ultimo errore di caricamento (file non valido): l'app continua con l'ultima versione buona. */
   lastLoadError: Error | null = null;
@@ -104,6 +107,7 @@ export class DataStore {
     this.backupPrefix = opts.backupPrefix ?? "fondo-biblico-dati";
     this.logger = opts.logger ?? console;
     this.refreshIntervalMs = opts.refreshIntervalMs ?? 30_000;
+    this.createInitial = opts.createInitial ?? emptyDataFile;
   }
 
   get backendName() {
@@ -120,7 +124,7 @@ export class DataStore {
     this.lastCheckAt = Date.now();
     const snap = await this.backend.read();
     if (snap.content === null) {
-      const fresh = emptyDataFile();
+      const fresh = this.createInitial();
       const content = JSON.stringify(fresh, null, 2);
       this.revision = await this.backend.write(content);
       this.file = fresh;
